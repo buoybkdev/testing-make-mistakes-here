@@ -1,0 +1,232 @@
+# Driving School Tools - Google Workspace Add-on
+
+A Google Sheets Add-on that automates state-compliant driving school reports by generating Google Docs from templates with data from form responses.
+
+## Overview
+
+This add-on allows driving schools to:
+1. Configure their school profile (name, location, license, phone, instructors)
+2. Generate **New Course Reports** for upcoming sessions
+3. Generate **Course Completion Reports** for finished sessions
+4. Automatically format student rosters from Google Forms responses
+5. Save completed reports to organized folders in Google Drive
+
+## Architecture
+
+```mermaid
+flowchart LR
+    A[Google Forms] --> B[Form Responses Sheet]
+    B --> C[Add-on Sidebar]
+    C --> D{Report Type}
+    D --> E[New Course Report]
+    D --> F[Course Completion Report]
+    E --> G[Google Doc Template]
+    F --> H[Google Doc Template]
+    G --> I[Filled Report in Drive]
+    H --> I
+```
+
+---
+
+## User Review Required
+
+> [!IMPORTANT]
+> **School Profile Storage**: School information will be stored in `PropertiesService.getUserProperties()` so each user has their own profile. This persists across sessions but is per-user.
+
+> [!WARNING]
+> **Template Access**: Your master templates need to be accessible to all users. Either:
+> - Share the template files with "Anyone with link can view", OR
+> - Store templates in a shared Drive folder
+
+---
+
+## Proposed Changes
+
+### Project Structure
+
+```
+DrivingSchoolTools/
+├── Code.gs              # Entry points (onHomepage, onOpen)
+├── Cards.gs             # CardService UI builders
+├── Reports.gs           # Report generation logic
+├── DataHelpers.gs       # Sheet reading & data transformation
+├── Config.gs            # Configuration & profile management
+├── Install.gs           # Folder creation & setup
+├── Utils.gs             # Date/phone formatting utilities
+└── appsscript.json      # Manifest file
+```
+
+---
+
+### [NEW] [Code.gs](file:///C:/Users/noodl/.gemini/antigravity/scratch/DrivingSchoolTools/Code.gs)
+
+Main entry points for the add-on:
+- `onHomepage(e)` - Returns the main card for the sidebar
+- `onOpen(e)` - Optional menu creation
+
+---
+
+### [NEW] [Cards.gs](file:///C:/Users/noodl/.gemini/antigravity/scratch/DrivingSchoolTools/Cards.gs)
+
+All CardService UI builders:
+- `buildHomeCard_()` - Main menu with Install, Profile, Generate buttons
+- `buildProfileCard_()` - School profile setup form
+- `buildNewCourseReportCard_()` - Session selection for New Course Report
+- `buildCompletionReportCard_()` - Session selection for Completion Report
+- `buildSuccessCard_(reportName, reportUrl)` - Confirmation with link
+
+---
+
+### [NEW] [Reports.gs](file:///C:/Users/noodl/.gemini/antigravity/scratch/DrivingSchoolTools/Reports.gs)
+
+Report generation functions:
+- `generateNewCourseReportAction_(e)` - Handles New Course Report generation
+- `generateCompletionReportAction_(e)` - Handles Course Completion Report generation
+- `generateReportDoc_(templateId, data, students, folderId)` - Core doc generation
+
+---
+
+### [NEW] [DataHelpers.gs](file:///C:/Users/noodl/.gemini/antigravity/scratch/DrivingSchoolTools/DataHelpers.gs)
+
+Data reading and transformation:
+- `getStudentRecords_(sheet, sessionName)` - Fetches & formats student roster
+- `getSessionDetails_(sheet, sessionName)` - Gets session dates
+- `formatStudentName_(firstName, middleInitial, lastName)` - Formats as "LAST FIRST MI"
+- `buildStudentRosterRows_(students)` - Builds numbered roster for table
+
+---
+
+### [NEW] [Config.gs](file:///C:/Users/noodl/.gemini/antigravity/scratch/DrivingSchoolTools/Config.gs)
+
+Configuration management:
+- `saveProfileAction_(e)` - Saves school profile from card input
+- `getSchoolProfile_()` - Retrieves stored school info
+- `isProfileConfigured_()` - Checks if profile is set up
+
+**Profile Fields Stored:**
+| Field | Key | Example |
+|-------|-----|---------|
+| School Name | `SCHOOL_NAME` | "ABC Driving School" |
+| School Location | `SCHOOL_LOCATION` | "123 Main St, City, ST 12345" |
+| School License | `SCHOOL_LICENSE` | "DS-12345" |
+| School Phone | `SCHOOL_PHONE` | "(555) 123-4567" |
+| Instructors | `SCHOOL_INSTRUCTORS` | "John Doe, Jane Smith" |
+
+---
+
+### [NEW] [Install.gs](file:///C:/Users/noodl/.gemini/antigravity/scratch/DrivingSchoolTools/Install.gs)
+
+Setup and folder management:
+- `installFoldersAction_(e)` - Creates output folder structure
+- `getOrCreateFolder_(name, parent)` - Gets or creates folder by name
+- `getInstalledFolders_()` - Returns folder IDs from properties
+
+**Folder Structure Created:**
+```
+Driving School Reports/
+├── New Course Reports/
+├── Course Completion Reports/
+└── Student Documents/
+```
+
+---
+
+### [NEW] [Utils.gs](file:///C:/Users/noodl/.gemini/antigravity/scratch/DrivingSchoolTools/Utils.gs)
+
+Utility functions:
+- `formatDate_(value, style)` - Date formatting ("long" or "short")
+- `formatPhoneNumber_(phone)` - Phone formatting to (XXX) XXX-XXXX
+- `notify_(message)` - Returns notification ActionResponse
+
+---
+
+### [NEW] [appsscript.json](file:///C:/Users/noodl/.gemini/antigravity/scratch/DrivingSchoolTools/appsscript.json)
+
+Manifest with required OAuth scopes:
+- `spreadsheets.currentonly` - Access to current spreadsheet
+- `documents` - Create/edit Google Docs
+- `drive` - Create folders and copy templates
+- `script.scriptapp` - Properties storage
+
+---
+
+## Template Placeholders
+
+### New Course Report Template
+| Placeholder | Source | Description |
+|-------------|--------|-------------|
+| `{{School_Name}}` | Profile | School name |
+| `{{School_Location}}` | Profile | School address |
+| `{{School_License}}` | Profile | License number |
+| `{{School_Phone}}` | Profile | Phone number |
+| `{{Instructors}}` | Profile | Instructor names |
+| `{{Session}}` | Session Data Table | Session name (e.g., "January 2025") |
+| `{{Start_Date}}` | Session Data Table | Course start date |
+| `{{End_Date}}` | Session Data Table | Course end date |
+| `{{PSO}}` | Session Data Table | Parent/Student Orientation date |
+| `{{Final_Exam}}` | Session Data Table | Final exam date |
+| `{{Today_Date}}` | Generated | Report generation date |
+| `{{Student_List}}` | Form Responses | *Replaced with table rows* |
+
+### Student Roster Table Format
+| # | Student Name | DOB | Phone |
+|---|--------------|-----|-------|
+| 1 | SMITH JOHN A | 01/15/2008 | (555) 123-4567 |
+| 2 | DOE JANE M | 03/22/2007 | (555) 987-6543 |
+
+---
+
+## Sheet Column Mappings
+
+### Form Responses Sheet
+| Column | Letter | Data |
+|--------|--------|------|
+| 9 (J) | Sign Up For (Session) | Session name to filter by |
+| 39 (AM) | Full Name | *Currently used, will split* |
+| 14 (O) | Date of Birth | Student DOB |
+| 15 (P) | Phone Number | Student phone |
+
+> [!NOTE]
+> You mentioned separate columns for Legal First Name, Middle Initial, Last Name. Please confirm which columns these are so I can update the mapping.
+
+### Session Data Table
+| Column | Data |
+|--------|------|
+| 0 (A) | Session Name |
+| 2 (C) | Start Date |
+| 17 (R) | End Date |
+| 20 (U) | PSO Date |
+| 24 (Y) | Final Exam Date |
+
+---
+
+## Verification Plan
+
+### Automated Tests
+1. Deploy as test deployment
+2. Open a test spreadsheet with sample data
+3. Run Install to create folders
+4. Configure school profile
+5. Generate New Course Report for a test session
+6. Verify document is created with correct data
+
+### Manual Verification
+- [ ] School profile saves and persists
+- [ ] Folders are created in correct structure
+- [ ] Student roster is formatted correctly (LAST FIRST MI)
+- [ ] All placeholders are replaced in output document
+- [ ] Report is saved to correct folder
+- [ ] Link to generated report works
+
+---
+
+## Questions Before Proceeding
+
+1. **Column Mapping**: Which columns contain the separate name fields?
+   - Legal First Name: Column ___
+   - Middle Initial: Column ___
+   - Last Name: Column ___
+
+2. **Course Completion Report**: What additional fields does this report need beyond the New Course Report? (completion certificates, grades, etc.)
+
+3. **Master Template IDs**: You have `NEW_COURSE_REPORT_DOC_ID` defined. What is the ID for the Course Completion Report template?
